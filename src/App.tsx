@@ -4,7 +4,6 @@ import NewsroomHome from './components/pages/NewsroomHome';
 import ArticleDetail from './components/pages/ArticleDetail';
 import WinnersPage from './components/pages/WinnersPage';
 import SubmitArticleForm from './components/ui/SubmitArticleForm';
-import Footer from './components/ui/Footer';
 import { InstallPrompt, OfflineIndicator } from './components/pwa';
 
 type Page = 'home' | 'article' | 'submit' | 'winners';
@@ -181,8 +180,6 @@ function App() {
         )}
       </main>
 
-      {/* Footer */}
-      <Footer />
 
       {/* PWA Components */}
       <OfflineIndicator />
