@@ -89,6 +89,18 @@ const THIN_CHARS = 600;
 const isThin = (a: { content?: unknown; excerpt?: unknown }) =>
   Math.max(stripTags(cleanContent(a.content)).length, stripTags(cleanContent(a.excerpt)).length) < THIN_CHARS;
 const jsonLd = (obj: unknown) => JSON.stringify(obj).replace(/</g, '\\u003c');
+// BLKOUT's Organization node, kept identical to the one blkoutuk.com ships (same @id), so search
+// engines and AI assistants join every site to one entity. Description = the standard descriptor,
+// verbatim from platform/COMMS.md. Change it there and on blkoutuk.com first.
+const ORG_ID = 'https://blkoutuk.com/#org';
+const ORG = {
+  '@type': 'Organization', '@id': ORG_ID, name: 'BLKOUT UK', alternateName: ['BLKOUT', 'BLKOUT CBS', 'Blackout UK'],
+  legalName: 'BLKOUT Creative Ltd', url: 'https://blkoutuk.com', logo: 'https://blkoutuk.com/blkout-logo.png',
+  description: "BLKOUT is the Black Queer Men's Liberation Collective. We host gatherings, build space for dialogue, and create community-owned technology for the health, wealth and happiness of Black gay, bi and trans men across the UK. Through local chapters, cooperative membership, creative events, shared learning, and digital media, we turn connection into individual well-being and collective power — owned by and accountable to the people we serve.",
+  identifier: { '@type': 'PropertyValue', propertyID: 'FCA Mutuals Public Register', value: 'RS009639' },
+  sameAs: ['https://instagram.com/blkoutuk', 'https://youtube.com/@blkoutuk', 'https://facebook.com/blkoutuk', 'https://linkedin.com/company/blkoutuk', 'https://blkouthub.com', 'https://twitter.com/blkoutuk', 'https://www.wikidata.org/wiki/Q141700546'],
+};
+const PUBLISHER = { '@type': 'Organization', '@id': ORG_ID, name: 'BLKOUT UK', url: 'https://blkoutuk.com', logo: 'https://blkoutuk.com/blkout-logo.png' };
 let shellCache = '';
 const shell = () => shellCache || (shellCache = fs.readFileSync(path.join(__dirname, 'dist', 'index.html'), 'utf8'));
 function withHead(html: string, h: { title: string; description: string; canonical: string; jsonld?: string; image?: string; noindex?: boolean }) {
@@ -119,7 +131,7 @@ app.get('/', async (_req, res, next) => {
       title: 'BLKOUT News — the liberation newsroom',
       description: 'Community-curated news for Black queer liberation. Stories that matter, selected by us, for us, and voted on by the BLKOUT community each week.',
       canonical: `${SITE}/`,
-      jsonld: jsonLd({ '@context': 'https://schema.org', '@type': 'WebSite', name: 'BLKOUT News', url: SITE, publisher: { '@type': 'Organization', name: 'BLKOUT UK', url: 'https://blkoutuk.com' } }),
+      jsonld: jsonLd({ '@context': 'https://schema.org', '@graph': [ORG, { '@type': 'WebSite', '@id': `${SITE}/#site`, name: 'BLKOUT News', url: SITE, publisher: { '@id': ORG_ID } }] }),
     }));
   } catch (e) { console.error('HOME RENDER FAILED — serving bare shell:', e); next(); }
 });
@@ -155,7 +167,8 @@ app.get('/article/:id', async (req, res, next) => {
       headline: a.title, description, image,
       datePublished: a.published_at, dateModified: a.updated_at || a.published_at,
       author: a.author ? { '@type': 'Person', name: a.author } : { '@type': 'Organization', name: a.source_name || 'BLKOUT UK' },
-      publisher: { '@type': 'Organization', name: 'BLKOUT UK', url: 'https://blkoutuk.com' },
+      publisher: PUBLISHER,
+      isPartOf: { '@id': `${SITE}/#site` },
       mainEntityOfPage: `${SITE}/article/${a.id}`,
       ...(a.source_url ? { isBasedOn: a.source_url } : {}),
       ...(Array.isArray(a.topics) && a.topics.length ? { keywords: a.topics.join(', ') } : {}),
