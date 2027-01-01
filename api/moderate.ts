@@ -14,17 +14,44 @@ console.log('[Moderation] Supabase config:', {
 
 const supabase = createClient(supabaseUrl, supabaseKey);
 
+// Admins only (1 Jan 2027): this route edits, publishes and permanently deletes articles with the
+// service role, and had no check on who was asking. Same rule as comms-blkout api/_auth.ts: a
+// Supabase session, verified by Supabase, whose email is in ADMIN_EMAILS. Fails closed.
+const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || 'rob@blkoutuk.com').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
+
+async function refusal(authHeader: string | undefined): Promise<{ status: number; error: string } | null> {
+  const anonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '';
+  if (!supabaseUrl || !anonKey) return { status: 500, error: 'Server misconfigured' };
+  const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (!token) return { status: 401, error: 'Sign in required' };
+  try {
+    const r = await fetch(`${supabaseUrl}/auth/v1/user`, {
+      headers: { apikey: anonKey, Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(8000),
+    });
+    const user: any = r.ok ? await r.json() : null;
+    if (!user?.id) return { status: 401, error: 'Sign in required' };
+    return ADMIN_EMAILS.includes(String(user.email || '').toLowerCase()) ? null : { status: 403, error: 'Admin access only' };
+  } catch (error) {
+    console.error('[Moderation] Could not verify the session:', error);
+    return { status: 401, error: 'Sign in required' };
+  }
+}
+
 export default async function handler(req: Request, res: Response) {
   // CORS headers
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
   }
 
   if (req.method === 'POST') {
+    const refused = await refusal(req.headers.authorization);
+    if (refused) return res.status(refused.status).json({ success: false, error: refused.error });
+
     try {
       const { action, itemId, edits } = req.body;
 
